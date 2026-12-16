@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Аридные территории · Волгоградская область</title>
+<link rel="stylesheet" href="assets/openlayers.css?v=abc8afd72cc1">
+<link rel="stylesheet" href="style.css?v=ffef263c1e51">
+<script defer src="assets/openlayers.js?v=a4e607e98b56"></script>
+<script defer src="assets/chart.js?v=e4cf4d144b22"></script>
+<script defer src="assets/fflate.js?v=c3b34f2e9f5e"></script>
+<script defer src="assets/offline_basemap.js?v=3a6236c4f63e"></script>
+<script defer src="assets/offline_loader.js?v=9ab5fe9b45ef"></script>
+<script defer src="assets/offline_renderer.js?v=899537b92c26"></script>
+<script defer src="assets/districts.js?v=d212f6aa6dfd"></script>
+<script defer src="assets/site_details.js?v=5273cbc1b161"></script>
+<script defer src="assets/district_stats.js?v=5955e88e8f5b"></script>
+<script defer src="app.js?v=7787753e5f3e"></script>
+</head>
+<body>
+<header>
+  <a class="brand" href="#map">Аридные территории</a>
+  <nav aria-label="Разделы сайта"><a href="#map">Карта</a><a href="#data">Данные и методика</a></nav>
+  
+</header>
+<main>
+<section id="map-page">
+  <div class="workspace-title">
+    <div><h1>Волгоградская область</h1><p>Спутниковые показатели и осадки · 2015–2025</p></div>
+    <a class="example-link" href="#example">Пример сравнения</a>
+  </div>
+  <div id="load-status" role="status">Загружаем данные карты…</div>
+  <div id="workspace" class="workspace" hidden>
+    <section class="map-card" aria-label="Карта и параметры">
+      <div class="map-toolbar">
+        <div class="map-actions">
+          <div class="map-modes" role="group" aria-label="Режим карты">
+            <button id="show-districts" type="button" aria-pressed="true">Районы</button>
+            <button id="show-sites" type="button" aria-pressed="false">Участки</button>
+          </div>
+          <div class="map-utilities">
+            <button id="region-view" type="button">Вся область</button>
+            <button id="basemap-toggle" type="button" aria-pressed="true" disabled>Подложка</button>
+          </div>
+        </div>
+        <div class="controls" id="district-tools">
+          <label>Показатель<select id="metric"></select></label>
+          <label>Вид карты<select id="district-display"><option value="year">По году</option><option value="change">Разность за два года</option></select></label>
+          <label id="single-year-field">Год карты<select id="year"></select></label>
+          <label class="difference-year" hidden>Исходный год<select id="difference-year-a"></select></label>
+          <label class="difference-year" hidden>Год сравнения<select id="difference-year-b"></select></label>
+          <div class="search" id="district-search-box">
+            <label>Район<input id="district-search" type="search" placeholder="Название района" autocomplete="off" aria-controls="district-suggestions"></label>
+            <button id="find-district" type="button">Найти</button>
+            <ul id="district-suggestions" class="picker-panel" aria-label="Подходящие районы" hidden></ul>
+          </div>
+        </div>
+        <form class="controls" id="site-form" hidden>
+          <label>Номер участка<input id="site-number" type="number" min="0" max="1519" required placeholder="Например, 897"></label>
+          <button>Открыть участок</button>
+        </form>
+        <p id="map-message" role="status"></p>
+      </div>
+      <div id="map-view" tabindex="0" role="region" aria-label="Тематическая карта Волгоградской области"></div>
+      <div id="legend" class="legend"></div>
+      <p id="regional-change" class="regional-change" aria-live="polite" hidden></p>
+    </section>
+    <aside class="inspector" aria-label="Карточка территории">
+      <button id="ranking-back" type="button" class="ranking-link" hidden>К сравнению районов</button>
+      <button id="site-overview-back" type="button" class="ranking-link" hidden>К сводке участков</button>
+      <h2 id="selection-title" tabindex="-1"></h2>
+      <p id="scope" class="scope"></p>
+      <p id="selection-info" class="muted" aria-live="polite"></p>
+      <section id="district-ranking" hidden aria-labelledby="selection-title">
+        <div class="ranking-controls">
+          <label>Сравнить по<select id="ranking-metric">
+            <option value="map">Показатель карты</option>
+            <option value="arid_share_pct">Доля зон v3</option>
+            <option value="total_area_ha">Площадь зон v3</option>
+            <option value="count">Число участков</option>
+          </select></label>
+          <label>Порядок<select id="ranking-order">
+            <option value="desc">По убыванию</option>
+            <option value="asc">По возрастанию</option>
+          </select></label>
+        </div>
+        <ol id="ranking-list" class="ranking-list"></ol>
+        <button id="ranking-toggle" type="button" class="ranking-link" aria-expanded="false" aria-controls="ranking-list"></button>
+      </section>
+      <div id="district-controls" hidden>
+        <div class="compare"><label>Исходный год<select id="year-a"></select></label><label>Год сравнения<select id="year-b"></select></label></div>
+        <div class="values"><div><span id="label-a"></span><strong id="value-a"></strong></div><div><span id="label-b"></span><strong id="value-b"></strong></div><div><span>Разность</span><strong id="difference"></strong></div></div>
+        <p id="difference-note" class="muted"></p>
+        <div class="comparison-map" role="group" aria-label="Показать год сравнения на карте">
+          <span>На карте</span><button id="map-year-a" type="button" aria-pressed="false"></button><button id="map-year-b" type="button" aria-pressed="false"></button>
+        </div>
+      </div>
+      <section id="site-overview" hidden aria-labelledby="selection-title">
+        <dl id="site-overview-counts" class="site-facts"></dl>
+        <details class="site-section">
+          <summary>Количество участков по классам v3</summary>
+          <table class="class-table">
+            <thead><tr><th scope="col">Степень спада</th><th scope="col">Природный покров</th><th scope="col">Пашня</th></tr></thead>
+            <tbody id="site-overview-classes"></tbody>
+          </table>
+        </details>
+        <section class="site-section" aria-labelledby="site-ranking-title">
+          <h3 id="site-ranking-title">Сравнение участков</h3>
+          <div class="ranking-controls">
+            <label>Сравнить по<select id="site-ranking-metric">
+              <option value="geometryArea">Площадь контура</option>
+              <option value="mean_ndmi">Средний летний NDMI</option>
+              <option value="mean_ndvi">Средний летний NDVI</option>
+              <option value="decline_magnitude">Спад NDMI по v3</option>
+              <option value="endpointChange">Изменение NDMI за 2015–2025</option>
+            </select></label>
+            <label>Порядок<select id="site-ranking-order">
+              <option value="desc">По убыванию</option>
+              <option value="asc">По возрастанию</option>
+            </select></label>
+          </div>
+          <p id="site-ranking-context" class="muted" aria-live="polite"></p>
+          <dl id="site-ranking-distribution" class="site-facts"></dl>
+          <ol id="site-ranking-list" class="ranking-list"></ol>
+          <div id="site-ranking-pages" class="site-ranking-pages" hidden>
+            <button type="button" id="site-ranking-prev">Назад</button>
+            <span id="site-ranking-page" class="muted" aria-live="polite"></span>
+            <button type="button" id="site-ranking-next">Дальше</button>
+          </div>
+        </section>
+      </section>
+      <section id="site-summary" class="site-section" hidden aria-labelledby="site-summary-title">
+        <h3 id="site-summary-title">Что произошло с NDMI</h3>
+        <dl id="site-key-values" class="site-facts"></dl>
+        <p id="site-summary-note" class="muted"></p>
+      </section>
+      <div id="chart-wrap" hidden><h3 id="chart-title"></h3><div class="chart"><canvas id="chart" role="img"></canvas></div><details><summary>Значения по годам</summary><table><thead id="series-head"></thead><tbody id="series-body"></tbody></table></details></div>
+      <section id="district-statistics" class="site-section" hidden aria-labelledby="district-statistics-title">
+        <h3 id="district-statistics-title">Участки со спадом NDMI</h3>
+        <dl id="district-counts" class="site-facts"></dl>
+        <details>
+          <summary>Количество участков по классам</summary>
+          <table class="class-table">
+            <thead><tr><th scope="col">Степень спада</th><th scope="col">Природный покров</th><th scope="col">Пашня</th></tr></thead>
+            <tbody id="district-classes"></tbody>
+          </table>
+          <p class="muted">Участок учитывается в каждом районе, в который попадает более 1 м² его контура. Один участок может входить в сводки нескольких районов.</p>
+        </details>
+        <details>
+          <summary>Площади по исходной выгрузке v3</summary>
+          <dl id="district-area" class="site-facts"></dl>
+          <p class="muted">Площади и доля рассчитаны по исходной классификации v3. Количество участков относится к контурам текущей карты.</p>
+        </details>
+        <p class="muted">Класс описывает степень спада по методу v3. Точность классификации для этого района отдельно не оценивалась.</p>
+      </section>
+      <section id="site-details" class="site-section" hidden aria-labelledby="site-details-title">
+        <h3 id="site-details-title">Характеристики участка</h3>
+        <dl id="site-area-facts" class="site-facts"></dl>
+        <h4>Средние летние показатели · 2015–2025</h4>
+        <p class="muted">Landsat: сначала берётся медиана наблюдений за каждое лето, затем значения усредняются по доступным годам и по контуру. Для осадков ERA5-Land усредняются суммы за июнь–август.</p>
+        <dl id="site-facts" class="site-facts"></dl>
+        <details id="site-method-detail">
+          <summary>Показатели спада по методу v3</summary>
+          <dl id="site-decline-values" class="site-facts"></dl>
+        </details>
+      </section>
+      <a id="selection-source" href="#data" hidden>Источник и ограничения</a>
+    </aside>
+  </div>
+</section>
+<section id="data-page" class="guide" hidden>
+  <div class="guide-intro">
+    <h1>Данные и методика</h1>
+    <p>Волгоградская область · 2015–2025. Карта использует сохранённые результаты обработки из «НИР — улучшенная версия».</p>
+    <div class="actions"><a class="action-primary" href="#map">Вернуться к карте</a></div>
+  </div>
+  <div class="guide-body">
+    <section class="guide-section" aria-labelledby="data-metrics">
+      <h2 id="data-metrics">Показатели по районам</h2>
+      <dl id="data-cards" class="reference-list"></dl>
+    </section>
+    <section class="guide-section" aria-labelledby="data-sites">
+      <h2 id="data-sites">Участки и траектории</h2>
+      <p>Слой содержит 1 426 полигонов. Карточка участка показывает годовые средние NDMI внутри выбранного полигона и сохранённую сегментацию, если она доступна. При выборе района показатели усредняются в его административных границах.</p>
+    </section>
+    <section class="guide-section" aria-labelledby="data-reading">
+      <h2 id="data-reading">Как читать результат</h2>
+      <dl class="reference-list">
+        <div><dt>Цвет на карте</dt><dd>Район окрашен по значению за выбранный год. Шкала показателя одинакова для всех лет.</dd></div>
+        <div><dt>Разность</dt><dd>Из значения года сравнения вычитается значение исходного года. По графику можно увидеть, как эти годы соотносятся со всем рядом.</dd></div>
+        <div><dt>Пропуски</dt><dd>Для них используется отдельный цвет на карте и разрыв линии на графике.</dd></div>
+        <div><dt>Интерпретация</dt><dd>Индексы описывают наблюдаемую динамику. Причины изменений и экологическую точность выделенных участков нужно проверять отдельно.</dd></div>
+      </dl>
+    </section>
+  </div>
+</section>
+</main>
+</body>
+</html>
